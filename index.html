@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Triângulo retângulo ao vivo</title>
+<style>
+  :root{ /* escuro (padrão) — mesma paleta do Tangente ao vivo */
+    --bg:#1e2b3a; --ink:#e7ebf0; --mute:#93a3b5; --line:#3a4d62;
+    --tan:#ff8a5c; --sin:#6fb1ff; --cos:#4fd39a; --hip:#f2c66d;
+    --card:#263648; --border:#334659; --tri:#6fb1ff12; --brick:#5a4a44; --brick2:#4a3c37;
+  }
+  body.claro{
+    --bg:#ebe7df; --ink:#2a2a2c; --mute:#7d7d80; --line:#cfcac0;
+    --tan:#d9532b; --sin:#2b74d6; --cos:#1a9a66; --hip:#b07f12;
+    --card:#f4f1ea; --border:#dcd7cc; --tri:#2b74d612; --brick:#c9a596; --brick2:#b48b7b;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  body{display:flex;flex-direction:column;min-height:100dvh}
+  header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 16px 4px}
+  h1{font-size:16px;font-weight:600;margin:0;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .status{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:6px;flex-shrink:0}
+  .dot{width:8px;height:8px;border-radius:50%;background:#bbb}
+  .dot.on{background:#17a673;box-shadow:0 0 0 3px #17a67322}
+  .hbtn{padding:4px 9px;font-size:14px;margin-left:4px}
+
+  /* ----- layout ----- */
+  #app{flex:1;display:flex;flex-direction:column;min-height:0}
+  .stage{display:flex;flex-direction:column;min-height:0;min-width:0}
+  #figWrap{position:relative;flex:1;min-height:0}
+  svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+  .panel{display:none;flex-direction:column;gap:12px;padding:10px 14px 16px}
+  .teacher .panel,.livre .panel{display:flex}
+  /* celular: figura em cima, controles embaixo */
+  body.cel #app{flex:none}
+  body.cel .stage{height:calc(100dvh - 46px);flex-shrink:0}
+  body.cel.teacher .stage,body.cel.livre .stage{height:62dvh}
+  /* desktop: figura grande à esquerda, painel à direita */
+  body.desk #app{flex-direction:row;height:calc(100dvh - 46px)}
+  body.desk .stage{flex:1}
+  body.desk .panel{width:360px;flex-shrink:0;overflow-y:auto;border-left:1px solid var(--border)}
+
+  .aviso{display:none;margin:2px auto 0;padding:6px 14px;border-radius:999px;font-size:13px;
+    font-weight:600;text-align:center;border:1px solid var(--border);background:var(--card);color:var(--mute)}
+  .aluno .aviso{display:block}
+  .aviso.on{color:var(--cos);border-color:var(--cos)}
+  .login{display:none;margin:4px 16px 0;text-align:center;font-size:12px;color:var(--mute)}
+  .login.on{display:block}
+
+  .cards{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:6px 10px 0}
+  .cards:empty{display:none}
+  .v{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:6px 14px;text-align:center;min-width:120px}
+  .v small{display:block;font-size:12px;color:var(--mute)}
+  .v .f{font-size:13px;color:var(--ink);opacity:.85;font-variant-numeric:tabular-nums}
+  .v b{display:block;font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+  .v.sin b{color:var(--sin)} .v.cos b{color:var(--cos)} .v.tan b{color:var(--tan)}
+  body.desk .v b{font-size:26px} body.desk .v .f{font-size:15px}
+
+  /* ----- controles ----- */
+  .grp{display:flex;flex-direction:column;gap:6px}
+  .grp > small{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.6px}
+  .med{display:grid;grid-template-columns:34px 1fr 86px;align-items:center;gap:4px 8px}
+  .med label{font-size:14px}
+  .med label i{font-style:normal;font-weight:700}
+  .med input[type=range]{grid-column:2 / 4;width:100%}
+  .med input[type=text]{width:86px;font:inherit;font-size:15px;text-align:right;padding:5px 8px;border-radius:8px;
+    border:1px solid var(--border);background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums}
+  .med input:disabled{opacity:.45}
+  .lock,.olho{width:34px;height:30px;padding:0;font-size:15px}
+  .olho{font-size:13px}
+  .olho.active{background:var(--mute);border-color:var(--mute);color:var(--bg)}
+  .lock.active{background:var(--tan);border-color:var(--tan);color:var(--bg)}
+  .c-ang{color:var(--ink)} .c-adj{color:var(--cos)} .c-op{color:var(--sin)} .c-hip{color:var(--hip)}
+  #rAng{accent-color:var(--ink)} #rAdj{accent-color:var(--cos)} #rOp{accent-color:var(--sin)} #rHip{accent-color:var(--hip)}
+  .row{display:flex;gap:6px;flex-wrap:wrap}
+  button{font:inherit;font-size:13px;border:1px solid var(--border);background:var(--card);
+    color:var(--ink);border-radius:999px;padding:6px 12px;cursor:pointer}
+  button.active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  button:disabled{opacity:.4;cursor:default}
+  .inst{display:flex;align-items:center;gap:8px;font-size:13px}
+  .inst input{width:70px;font:inherit;font-size:14px;text-align:right;padding:4px 8px;border-radius:8px;
+    border:1px solid var(--border);background:var(--bg);color:var(--ink)}
+  #tLivre{width:100%;padding:9px;font-weight:600}
+  #tLivre.active{background:var(--cos);border-color:var(--cos);color:var(--bg)}
+  .link{font-size:12px;color:var(--mute);text-align:center}
+  .link code{color:var(--ink);font-size:13px;word-break:break-all}
+  #sair{font-size:11px;padding:3px 10px;margin-left:8px}
+  .dica{font-size:11px;color:var(--mute);line-height:1.4}
+  .teacher-only{display:none} .teacher .teacher-only{display:block}
+  .teacher .teacher-only.row{display:flex}
+  .creditos{font-size:11px;color:var(--mute);opacity:.75;text-align:center;line-height:1.4;margin-top:auto;padding-top:6px}
+  .aluno:not(.livre) .creditos-aluno{display:block}
+  .creditos-aluno{display:none;position:fixed;bottom:4px;left:0;right:0;font-size:10px;color:var(--mute);opacity:.55;text-align:center;pointer-events:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>Triângulo retângulo</h1>
+  <div class="status">
+    <span class="dot" id="dot"></span><span id="statusTxt">Conectando…</span>
+    <button class="hbtn" id="layout" title="Alternar layout celular/desktop">🖥</button>
+    <button class="hbtn" id="full" title="Tela cheia">⛶</button>
+    <button class="hbtn" id="tema" title="Alternar tema">☀</button>
+  </div>
+</header>
+<div class="login" id="loginBox"><button id="btnLogin">Entrar como professor (Google)</button> <span id="loginMsg"></span></div>
+
+<div id="app">
+  <div class="stage">
+    <div class="aviso" id="aviso">🔒 Acompanhando o professor</div>
+    <div class="cards" id="cards"></div>
+    <div id="figWrap"><svg id="fig" aria-label="Triângulo retângulo"></svg></div>
+  </div>
+
+  <div class="panel">
+    <div class="grp">
+      <small>Medidas · 🔒 fixa o valor · 👁 esconde o valor</small>
+      <div class="med">
+        <button class="lock" data-k="ang">🔓</button>
+        <label class="c-ang"><i>θ</i> ângulo (°)</label>
+        <input type="text" inputmode="decimal" data-k="ang" id="iAng">
+        <button class="olho" data-k="ang" title="Esconder/mostrar o valor na figura">👁</button>
+        <input type="range" id="rAng" data-k="ang" min="1" max="89" step="0.5">
+      </div>
+      <div class="med">
+        <button class="lock" data-k="adj">🔓</button>
+        <label class="c-adj"><i>CA</i> cateto adjacente</label>
+        <input type="text" inputmode="decimal" data-k="adj" id="iAdj">
+        <button class="olho" data-k="adj" title="Esconder/mostrar o valor na figura">👁</button>
+        <input type="range" id="rAdj" data-k="adj" min="0.5" max="50" step="0.1">
+      </div>
+      <div class="med">
+        <button class="lock" data-k="op">🔓</button>
+        <label class="c-op"><i>CO</i> cateto oposto</label>
+        <input type="text" inputmode="decimal" data-k="op" id="iOp">
+        <button class="olho" data-k="op" title="Esconder/mostrar o valor na figura">👁</button>
+        <input type="range" id="rOp" data-k="op" min="0.5" max="50" step="0.1">
+      </div>
+      <div class="med">
+        <button class="lock" data-k="hip">🔓</button>
+        <label class="c-hip"><i>H</i> hipotenusa</label>
+        <input type="text" inputmode="decimal" data-k="hip" id="iHip">
+        <button class="olho" data-k="hip" title="Esconder/mostrar o valor na figura">👁</button>
+        <input type="range" id="rHip" data-k="hip" min="0.5" max="70" step="0.1">
+      </div>
+      <div class="dica">Arraste o ponto A (observador) para os lados e o ponto C (topo) para cima/baixo. Com duas medidas fixas, o triângulo fica travado.</div>
+    </div>
+
+    <div class="grp">
+      <small>Mostrar</small>
+      <div class="row">
+        <button id="tNomes">Nomes</button>
+        <button id="tMed">Medidas</button>
+        <button id="tVert">Vértices</button>
+        <button id="tUn">metros</button>
+      </div>
+      <div class="row">
+        <button id="tSin">sen θ</button>
+        <button id="tCos">cos θ</button>
+        <button id="tTan">tg θ</button>
+      </div>
+    </div>
+
+    <div class="grp">
+      <small>Incógnita (aparece como x)</small>
+      <div class="row" id="incRow">
+        <button data-inc="">nenhuma</button>
+        <button data-inc="ang">θ</button>
+        <button data-inc="adj">CA</button>
+        <button data-inc="op">CO</button>
+        <button data-inc="hip">H</button>
+      </div>
+    </div>
+
+    <div class="grp">
+      <small>Cena</small>
+      <div class="row"><button id="tParede">🧱 Parede e teodolito</button></div>
+      <div class="inst" id="instBox">Altura do instrumento (y): <input type="text" inputmode="decimal" id="iInst"> <span id="instUn">m</span></div>
+    </div>
+
+    <div class="grp">
+      <small>Zoom</small>
+      <div class="row">
+        <button id="zOut">－ afastar</button>
+        <button id="zIn">＋ aproximar</button>
+        <button id="zFit">⤢ enquadrar</button>
+      </div>
+    </div>
+
+    <div class="teacher-only"><button id="tLivre">🔒 Exploração livre dos alunos: desativada</button></div>
+    <div class="link teacher-only" id="linkBox"></div>
+    <div class="creditos">Concepção e design pedagógico: Divonei A. Venancio · Programação: Claude (Anthropic)</div>
+  </div>
+</div>
+<div class="creditos-aluno">Concepção e design pedagógico: Divonei A. Venancio · Programação: Claude (Anthropic)</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+// ===== CONFIGURAÇÃO (mesmo projeto Firebase do Tangente ao vivo) =====
+const firebaseConfig = {
+  apiKey: "AIzaSyDbxwGpNpcxMX8X959tTq0k_RsbunBmb7c",
+  authDomain: "tangente-ao-vivo.firebaseapp.com",
+  databaseURL: "https://tangente-ao-vivo-default-rtdb.firebaseio.com",
+  projectId: "tangente-ao-vivo",
+  storageBucket: "tangente-ao-vivo.firebasestorage.app",
+  messagingSenderId: "1017692750008",
+  appId: "1:1017692750008:web:70dd91f6ed066baa08744d"
+};
+const CAMINHO = 'triangulo/estado';   // nó do banco usado por esta página
+// =====================================================================
+(() => {
+  const $ = id => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  const standalone = location.protocol === 'file:';
+  const querProf = params.has('prof');
+  let isTeacher = standalone;
+  const setPapel = () => {
+    document.body.classList.toggle('teacher', isTeacher);
+    document.body.classList.toggle('aluno', !isTeacher);
+  };
+  setPapel();
+
+  const D = Math.PI / 180;
+  const PADRAO = {
+    adj: 10, op: 7, ang: Math.atan2(7, 10) / D,
+    lk: { ang: false, adj: false, op: false, hip: false },
+    oc: { ang: false, adj: false, op: false, hip: false },   // valores escondidos
+    inc: '', nomes: true, med: true, vert: false, un: true,
+    sin: false, cos: false, tan: false,
+    parede: false, inst: 1.5,
+    q: { x: 10, y: 7 },          // quadro (metros) que todos enxergam
+    livre: false
+  };
+  const toState = s => {
+    const o = Object.assign(JSON.parse(JSON.stringify(PADRAO)), s || {});
+    o.lk = Object.assign({}, PADRAO.lk, (s && s.lk) || {});
+    o.oc = Object.assign({}, PADRAO.oc, (s && s.oc) || {});
+    o.q = Object.assign({}, PADRAO.q, (s && s.q) || {});
+    return o;
+  };
+  let state = toState();
+  const hip = () => Math.hypot(state.adj, state.op);
+
+  // ---------- formatação ----------
+  const num = (n, d = 2) => n.toLocaleString('pt-BR', { maximumFractionDigits: d });
+  const parse = s => { const n = parseFloat(String(s).replace(/\s/g, '').replace(',', '.')); return isFinite(n) ? n : NaN; };
+  const un = () => state.un ? ' m' : '';
+  const EXATO = {
+    sin: { 30: '1/2', 45: '√2/2', 60: '√3/2' },
+    cos: { 30: '√3/2', 45: '√2/2', 60: '1/2' },
+    tan: { 30: '√3/3', 45: '1', 60: '√3' }
+  };
+
+  // ---------- geometria: 2 medidas definem o triângulo ----------
+  function solve(k1, k2, v) {
+    let { adj, op, ang, hip: h } = v;
+    const key = [k1, k2].sort().join(',');
+    const t = ang * D;
+    switch (key) {
+      case 'adj,ang': op = adj * Math.tan(t); break;
+      case 'ang,op':  adj = op / Math.tan(t); break;
+      case 'ang,hip': adj = h * Math.cos(t); op = h * Math.sin(t); break;
+      case 'adj,op':  break;
+      case 'adj,hip': if (h <= adj) return null; op = Math.sqrt(h * h - adj * adj); break;
+      case 'hip,op':  if (h <= op) return null; adj = Math.sqrt(h * h - op * op); break;
+      default: return null;
+    }
+    if (!(adj > 0.01 && op > 0.01 && isFinite(adj) && isFinite(op))) return null;
+    if (k1 !== 'ang' && k2 !== 'ang') ang = Math.atan2(op, adj) / D;
+    return { adj, op, ang };
+  }
+  const PARCEIRO = { adj: 'op', op: 'adj', ang: 'adj', hip: 'ang' };  // o que fica parado se nada estiver fixo
+  const travados = (exceto) => Object.keys(state.lk).filter(k => state.lk[k] && k !== exceto);
+  function podeMudar(k) { return !state.lk[k] && travados(k).length < 2; }
+
+  function mudar(k, val, crescerQuadro = true) {
+    if (!podeMudar(k) || !isFinite(val)) return;
+    if (k === 'ang') val = Math.min(89.5, Math.max(0.5, val));
+    else val = Math.max(0.1, val);
+    const fixos = travados(k);
+    const parceiro = fixos[0] || PARCEIRO[k];
+    const v = { adj: state.adj, op: state.op, ang: state.ang, hip: hip() };
+    v[k] = val;
+    const r = solve(k, parceiro, v);
+    if (!r) { render(); return; }
+    const patch = r;
+    if (crescerQuadro && (r.adj > state.q.x * 1.001 || r.op > state.q.y * 1.001))
+      patch.q = { x: Math.max(state.q.x, r.adj), y: Math.max(state.q.y, r.op) };
+    update(patch);
+  }
+
+  // ---------- desenho ----------
+  const svg = $('fig');
+  let G = null;  // geometria em pixels do último render (para arrastar)
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  function txt(x, y, s, o = {}) {
+    const a = Object.assign({ fill: 'var(--ink)', size: 14, anchor: 'middle', w: 600, rot: 0 }, o);
+    const tr = a.rot ? ` transform="rotate(${a.rot} ${x} ${y})"` : '';
+    return `<text x="${x}" y="${y}" font-size="${a.size}" font-weight="${a.w}" fill="${a.fill}" text-anchor="${a.anchor}"
+      dominant-baseline="central" stroke="var(--bg)" stroke-width="${a.size / 4}" paint-order="stroke"${tr}>${esc(s)}</text>`;
+  }
+
+  function rotulo(k) {               // texto de cada medida (nome / valor / x)
+    const L = { adj: ['cateto adjacente', 'CA'], op: ['cateto oposto', 'CO'], hip: ['hipotenusa', 'H'] };
+    const curto = G && G.W < 620;
+    const val = k === 'hip' ? hip() : state[k];
+    const v = state.inc === k ? 'x' : num(val) + un();
+    const lock = state.lk[k] ? ' 🔒' : '';
+    const nome = curto ? L[k][1] : L[k][0];
+    const mostra = state.inc === k || (state.med && !state.oc[k]);
+    return { nome: state.nomes ? nome : '', valor: mostra ? v + lock : (lock ? lock.trim() : '') };
+  }
+
+  function render() {
+    const W = svg.clientWidth, H = svg.clientHeight;
+    if (!W || !H) return;
+    const fs = Math.max(14, Math.min(24, Math.min(W, H * 1.4) / 42));   // fonte cresce com a tela
+    const k = fs / 14;
+    const parede = state.parede;
+    const yI = parede ? Math.max(0, state.inst) : 0;
+    const wallW = parede ? 16 * k : 0;
+    const temNome = state.nomes;
+    const curto = W < 620;
+    const ml = (parede && yI > 0 ? 120 : 34) * k;
+    const mr = wallW + (temNome ? (curto ? 60 : 130) : 70) * k;
+    const mt = 34 * k, mb = ((temNome && state.med ? 58 : 40) + (parede ? 30 : 0)) * k;
+    const Wa = Math.max(40, W - ml - mr), Ha = Math.max(40, H - mt - mb);
+    const qx = Math.max(state.q.x, 0.1), qy = Math.max(state.q.y, 0.1) + yI;
+    const s = Math.min(Wa / qx, Ha / qy);
+    const bw = s * qx, bh = s * qy;
+    const Bx = ml + (Wa + bw) / 2;
+    const groundY = mt + (Ha + bh) / 2;
+    const By = groundY - s * yI;
+    G = { W, H, s, ox: Bx, oy: By, k };
+
+    const Ax = Bx - s * state.adj, Ay = By;
+    const Cx = Bx, Cy = By - s * state.op;
+    const lw = 3.5 * k;
+    let o = '';
+
+    o += `<defs><pattern id="tij" width="${24 * k}" height="${12 * k}" patternUnits="userSpaceOnUse">
+      <rect width="${24 * k}" height="${12 * k}" fill="var(--brick)"/>
+      <path d="M0 ${6 * k}H${24 * k}M0 ${12 * k}H${24 * k}M${12 * k} 0V${6 * k}M0 ${6 * k}V${12 * k}M${24 * k} ${6 * k}V${12 * k}"
+        stroke="var(--brick2)" stroke-width="${1.5 * k}"/></pattern></defs>`;
+
+    // cena: chão, parede, teodolito
+    if (parede) {
+      o += `<line x1="0" y1="${groundY}" x2="${W}" y2="${groundY}" stroke="var(--mute)" stroke-width="${2 * k}"/>`;
+      for (let x = 0; x < W + 10;  x += 14 * k)
+        o += `<line x1="${x}" y1="${groundY}" x2="${x - 8 * k}" y2="${groundY + 8 * k}" stroke="var(--line)" stroke-width="${1.2 * k}"/>`;
+      o += `<rect x="${Bx}" y="${Math.min(Cy, groundY)}" width="${wallW}" height="${Math.abs(groundY - Cy)}" fill="url(#tij)" stroke="var(--brick2)"/>`;
+      // tripé
+      const leg = Math.max(8 * k, Math.min(16 * k, (groundY - Ay) * 0.35));
+      if (yI > 0) {
+        o += `<g stroke="var(--mute)" stroke-width="${2 * k}" stroke-linecap="round">
+          <line x1="${Ax}" y1="${Ay}" x2="${Ax - leg}" y2="${groundY}"/><line x1="${Ax}" y1="${Ay}" x2="${Ax + leg}" y2="${groundY}"/>
+          <line x1="${Ax}" y1="${Ay}" x2="${Ax}" y2="${groundY}"/></g>`;
+        const dx = Ax - leg - 12 * k;
+        o += `<g stroke="var(--mute)" stroke-width="${1.2 * k}"><line x1="${dx}" y1="${Ay}" x2="${dx}" y2="${groundY}"/>
+          <line x1="${dx - 4 * k}" y1="${Ay}" x2="${dx + 4 * k}" y2="${Ay}"/><line x1="${dx - 4 * k}" y1="${groundY}" x2="${dx + 4 * k}" y2="${groundY}"/></g>`;
+        o += txt(dx - 6 * k, (Ay + groundY) / 2, 'y = ' + num(yI) + un(), { size: fs * 0.85, anchor: 'end', fill: 'var(--mute)', w: 500 });
+        o += `<line x1="${Bx}" y1="${By}" x2="${Bx}" y2="${groundY}" stroke="var(--mute)" stroke-width="${1.5 * k}" stroke-dasharray="${4 * k} ${4 * k}"/>`;
+      }
+      o += `<rect x="${Ax - 9 * k}" y="${Ay - 5 * k}" width="${18 * k}" height="${10 * k}" rx="${3 * k}" fill="var(--card)" stroke="var(--ink)" stroke-width="${1.5 * k}"/>`;
+    }
+
+    // triângulo
+    o += `<polygon points="${Ax},${Ay} ${Bx},${By} ${Cx},${Cy}" fill="var(--tri)"/>`;
+    o += `<line x1="${Ax}" y1="${Ay}" x2="${Cx}" y2="${Cy}" stroke="var(--hip)" stroke-width="${lw}" stroke-linecap="round"/>`;
+    o += `<line x1="${Ax}" y1="${Ay}" x2="${Bx}" y2="${By}" stroke="var(--cos)" stroke-width="${lw}" stroke-linecap="round"/>`;
+    o += `<line x1="${Bx}" y1="${By}" x2="${Cx}" y2="${Cy}" stroke="var(--sin)" stroke-width="${lw}" stroke-linecap="round"/>`;
+    // ângulo reto
+    const q = Math.min(16 * k, s * state.adj * 0.3, s * state.op * 0.3);
+    o += `<path d="M${Bx - q} ${By} V${By - q} H${Bx}" fill="none" stroke="var(--ink)" stroke-width="${1.4 * k}"/>`;
+    // arco do ângulo θ
+    const t = state.ang * D;
+    const ra = Math.min(46 * k, s * state.adj * 0.45, s * hip() * 0.4);
+    o += `<path d="M${Ax + ra} ${Ay} A${ra} ${ra} 0 0 0 ${Ax + ra * Math.cos(t)} ${Ay - ra * Math.sin(t)}" fill="none" stroke="var(--ink)" stroke-width="${1.6 * k}"/>`;
+    {
+      const rl = ra + 14 * k + (state.med ? 22 * k : 0);
+      const lx = Ax + rl * Math.cos(t / 2), ly = Ay - rl * Math.sin(t / 2);
+      let lt = state.inc === 'ang' ? 'θ = ?' : (state.med && !state.oc.ang ? (state.nomes ? 'θ = ' : '') + num(state.ang, 1) + '°' : 'θ');
+      if (state.lk.ang) lt += ' 🔒';
+      o += txt(lx, ly, lt, { size: fs * 1.05 });
+    }
+
+    // rótulos dos lados
+    const dois = (x, y, r, cor, anchor, rot = 0) => {
+      let h = '';
+      if (r.nome && r.valor) {
+        h += txt(x, y - fs * 0.62, r.nome, { size: fs * 0.82, fill: cor, w: 500, anchor, rot });
+        h += txt(x, y + fs * 0.62, r.valor, { size: fs * 1.15, fill: cor, anchor, rot });
+      } else if (r.nome || r.valor) {
+        h += txt(x, y, r.nome || r.valor, { size: r.valor ? fs * 1.15 : fs * 0.9, fill: cor, anchor, rot });
+      }
+      return h;
+    };
+    const twoLines = state.nomes && (state.med || state.inc);
+    {
+      const preciso = (twoLines ? 50 : 30) * k;         // espaço para o rótulo abaixo do cateto adjacente
+      const base = parede && groundY - By < preciso ? groundY + 6 * k : By;
+      o += dois((Ax + Bx) / 2, base + (twoLines ? 28 : 18) * k, rotulo('adj'), 'var(--cos)', 'middle');
+    }
+    o += dois(Bx + wallW + 10 * k, (By + Cy) / 2, rotulo('op'), 'var(--sin)', 'start');
+    {
+      const hx = (Ax + Cx) / 2, hy = (Ay + Cy) / 2;
+      const len = Math.hypot(Cx - Ax, Cy - Ay);
+      const nx = (Cy - Ay) / len, ny = -(Cx - Ax) / len;   // normal para fora (cima/esquerda)
+      const off = (twoLines ? 26 : 16) * k;
+      o += dois(hx + nx * off, hy + ny * off, rotulo('hip'), 'var(--hip)', 'middle', -state.ang);
+    }
+
+    // vértices
+    if (state.vert) {
+      o += txt(Ax - 14 * k, Ay + 14 * k, 'A', { size: fs, fill: 'var(--mute)' });
+      o += txt(Bx - 8 * k, By + 16 * k, 'B', { size: fs, fill: 'var(--mute)', anchor: 'end' });
+      o += txt(Cx - 12 * k, Cy - 12 * k, 'C', { size: fs, fill: 'var(--mute)' });
+    }
+
+    // alças de arrastar
+    const pode = isTeacher || state.livre;
+    const alca = (x, y, ativo) => ativo
+      ? `<circle cx="${x}" cy="${y}" r="${9 * k}" fill="var(--card)" stroke="var(--ink)" stroke-width="${2.2 * k}"/>`
+      : `<circle cx="${x}" cy="${y}" r="${4 * k}" fill="var(--ink)"/>`;
+    o += alca(Ax, Ay, pode && podeMudar('adj'));
+    o += `<circle cx="${Bx}" cy="${By}" r="${3 * k}" fill="var(--ink)"/>`;
+    o += alca(Cx, Cy, pode && podeMudar('op'));
+    G.A = [Ax, Ay]; G.C = [Cx, Cy];
+
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.innerHTML = o;
+    renderCards();
+    renderPainel();
+  }
+
+  function renderCards() {
+    const L = { op: 'CO', adj: 'CA', hip: 'H' };
+    const lado = k => state.inc === k ? 'x' : state.oc[k] ? L[k] : num(k === 'hip' ? hip() : state[k]);
+    const angTxt = state.inc === 'ang' || state.oc.ang ? 'θ' : num(state.ang, 1) + '°';
+    const fx = n => n.toFixed(3).replace('.', ',');
+    const defs = [
+      ['sin', 'sen', 'op', 'hip', Math.sin(state.ang * D)],
+      ['cos', 'cos', 'adj', 'hip', Math.cos(state.ang * D)],
+      ['tan', 'tg', 'op', 'adj', Math.tan(state.ang * D)]
+    ];
+    let h = '';
+    defs.forEach(([key, nm, a, b, val]) => {
+      if (!state[key]) return;
+      const r = Math.round(state.ang * 10) / 10;
+      const ex = Number.isInteger(r) ? EXATO[key][r] : undefined;
+      let valor;
+      if (state.inc === 'ang' || state.oc.ang) valor = '?';
+      else valor = ex ? ex + (key === 'tan' && r === 45 ? '' : ' ≈ ' + fx(val)) : '≈ ' + fx(val);
+      h += `<div class="v ${key}"><small>${nm} ${esc(angTxt)} = ${L[a]} / ${L[b]}</small>
+        <div class="f">${esc(lado(a))} / ${esc(lado(b))}</div><b>${esc(valor)}</b></div>`;
+    });
+    $('cards').innerHTML = h;
+  }
+
+  const inputs = { ang: 'iAng', adj: 'iAdj', op: 'iOp', hip: 'iHip' };
+  const ranges = { ang: 'rAng', adj: 'rAdj', op: 'rOp', hip: 'rHip' };
+  function renderPainel() {
+    const val = { ang: state.ang, adj: state.adj, op: state.op, hip: hip() };
+    for (const k in inputs) {
+      const i = $(inputs[k]), r = $(ranges[k]);
+      if (document.activeElement !== i) i.value = num(val[k], k === 'ang' ? 1 : 2);
+      if (!rangeAtivo) r.value = val[k];
+      const ok = podeMudar(k);
+      i.disabled = !ok; r.disabled = !ok;
+      const lb = document.querySelector(`.lock[data-k="${k}"]`);
+      lb.classList.toggle('active', state.lk[k]);
+      lb.textContent = state.lk[k] ? '🔒' : '🔓';
+      lb.disabled = !state.lk[k] && travados(k).length >= 2;
+      const ob = document.querySelector(`.olho[data-k="${k}"]`);
+      ob.classList.toggle('active', state.oc[k]);
+      ob.textContent = state.oc[k] ? '🙈' : '👁';
+    }
+    $('tNomes').classList.toggle('active', state.nomes);
+    $('tMed').classList.toggle('active', state.med);
+    $('tVert').classList.toggle('active', state.vert);
+    $('tUn').classList.toggle('active', state.un);
+    $('tSin').classList.toggle('active', state.sin);
+    $('tCos').classList.toggle('active', state.cos);
+    $('tTan').classList.toggle('active', state.tan);
+    $('tParede').classList.toggle('active', state.parede);
+    $('instBox').style.display = state.parede ? '' : 'none';
+    $('instUn').textContent = state.un ? 'm' : '';
+    if (document.activeElement !== $('iInst')) $('iInst').value = num(state.inst);
+    document.querySelectorAll('#incRow button').forEach(b => b.classList.toggle('active', b.dataset.inc === state.inc));
+    document.body.classList.toggle('livre', !isTeacher && state.livre);
+    $('aviso').classList.toggle('on', state.livre);
+    $('aviso').textContent = state.livre ? '🔓 Modo livre: explore à vontade!' : '🔒 Acompanhando o professor';
+    $('tLivre').classList.toggle('active', state.livre);
+    $('tLivre').textContent = state.livre ? '🔓 Exploração livre dos alunos: ativada' : '🔒 Exploração livre dos alunos: desativada';
+  }
+
+  // ---------- sincronização ----------
+  const dot = $('dot'), statusTxt = $('statusTxt');
+  const setStatus = (on, txt) => { dot.classList.toggle('on', on); statusTxt.textContent = txt; };
+  let refE = null, pend = null;
+  function push() {
+    if (standalone || !isTeacher || !refE) return;
+    if (pend) return;                                   // no máximo ~20 envios por segundo ao arrastar
+    pend = setTimeout(() => { pend = null; refE.set(state).catch(() => setStatus(false, 'Sem permissão')); }, 50);
+  }
+  function update(patch) { Object.assign(state, patch); render(); push(); }
+
+  if (standalone) {
+    setStatus(false, 'Modo local');
+  } else {
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    refE = db.ref(CAMINHO);
+    db.ref('.info/connected').on('value', snap => {
+      const on = snap.val() === true;
+      setStatus(on, on ? (isTeacher ? 'Transmitindo' : 'Ao vivo') : 'Reconectando…');
+    });
+    refE.on('value', snap => {
+      if (isTeacher || !snap.exists()) return;
+      const novo = toState(snap.val());
+      if (novo.livre && state.livre) return;           // em modo livre o aluno mantém a própria figura
+      state = novo; render();
+    });
+    if (querProf) {
+      $('loginBox').classList.add('on');
+      const auth = firebase.auth();
+      $('btnLogin').onclick = () =>
+        auth.signInWithPopup(new firebase.auth.GoogleAuthProvider())
+          .catch(e => $('loginMsg').textContent = 'Não foi possível entrar: ' + e.code);
+      auth.onAuthStateChanged(u => {
+        if (!u) return;
+        // quem decide se é o professor são as regras do banco (nenhum e-mail no código)
+        refE.once('value').then(sn => {
+          const atual = sn.exists() ? toState(sn.val()) : state;
+          return refE.set(atual).then(() => atual);
+        }).then(atual => {
+          state = atual; isTeacher = true; setPapel();
+          $('loginBox').classList.remove('on');
+          setStatus(true, 'Transmitindo');
+          $('linkBox').innerHTML = 'Alunos acessam: <code>' + esc(location.origin + location.pathname) + '</code>' +
+            '<button id="sair">Sair</button>';
+          $('sair').onclick = () => auth.signOut().then(() => location.reload());
+          render();
+        }).catch(() => {
+          $('loginMsg').textContent = 'Esta conta não tem permissão de professor.';
+          auth.signOut();
+        });
+      });
+    }
+  }
+
+  // ---------- controles ----------
+  const pode = () => isTeacher || state.livre;
+  let rangeAtivo = false;
+  for (const k in inputs) {
+    $(inputs[k]).addEventListener('change', e => { if (pode()) mudar(k, parse(e.target.value)); });
+    $(inputs[k]).addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+    const r = $(ranges[k]);
+    r.addEventListener('input', e => { if (!pode()) return; rangeAtivo = true; mudar(k, +e.target.value); });
+    r.addEventListener('change', () => { rangeAtivo = false; render(); });
+  }
+  document.querySelectorAll('.lock').forEach(b => b.onclick = () => {
+    const k = b.dataset.k;
+    update({ lk: Object.assign({}, state.lk, { [k]: !state.lk[k] }) });
+  });
+  document.querySelectorAll('.olho').forEach(b => b.onclick = () => {
+    const k = b.dataset.k;
+    update({ oc: Object.assign({}, state.oc, { [k]: !state.oc[k] }) });
+  });
+  const tog = (id, key) => $(id).onclick = () => update({ [key]: !state[key] });
+  tog('tNomes', 'nomes'); tog('tMed', 'med'); tog('tVert', 'vert'); tog('tUn', 'un');
+  tog('tSin', 'sin'); tog('tCos', 'cos'); tog('tTan', 'tan'); tog('tParede', 'parede'); tog('tLivre', 'livre');
+  document.querySelectorAll('#incRow button').forEach(b => b.onclick = () => update({ inc: b.dataset.inc }));
+  $('iInst').addEventListener('change', e => { const v = parse(e.target.value); if (v >= 0 && v < 1000) update({ inst: v }); else render(); });
+  $('zOut').onclick = () => update({ q: { x: state.q.x * 1.25, y: state.q.y * 1.25 } });
+  $('zIn').onclick = () => update({ q: { x: state.q.x * 0.8, y: state.q.y * 0.8 } });
+  $('zFit').onclick = () => update({ q: { x: state.adj, y: state.op } });
+
+  // arrastar A (horizontal) e C (vertical) direto na figura
+  let arr = null;
+  const pt = e => { const r = svg.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  svg.addEventListener('pointerdown', e => {
+    if (!pode() || !G) return;
+    const [x, y] = pt(e), R = 30 * G.k;
+    const dA = Math.hypot(x - G.A[0], y - G.A[1]), dC = Math.hypot(x - G.C[0], y - G.C[1]);
+    if (dC < R && podeMudar('op') && dC <= dA) arr = 'op';
+    else if (dA < R && podeMudar('adj')) arr = 'adj';
+    else if (dC < R && podeMudar('op')) arr = 'op';
+    if (arr) { svg.setPointerCapture(e.pointerId); e.preventDefault(); }
+  });
+  svg.addEventListener('pointermove', e => {
+    if (!arr) return;
+    const [x, y] = pt(e);
+    const passo = v => Math.round(v * 10) / 10;
+    if (arr === 'adj') mudar('adj', passo(Math.max(0.1, Math.min((G.ox - 8) / G.s, (G.ox - x) / G.s))), false);
+    else mudar('op', passo(Math.max(0.1, Math.min((G.oy - 8) / G.s, (G.oy - y) / G.s))), false);
+  });
+  const soltar = () => {
+    if (!arr) return; arr = null;
+    if (state.adj > state.q.x || state.op > state.q.y)
+      update({ q: { x: Math.max(state.q.x, state.adj), y: Math.max(state.q.y, state.op) } });
+  };
+  svg.addEventListener('pointerup', soltar);
+  svg.addEventListener('pointercancel', soltar);
+  svg.addEventListener('mousemove', e => {
+    if (arr || !G) return;
+    const [x, y] = pt(e), R = 30 * G.k;
+    const perto = pode() && ((Math.hypot(x - G.A[0], y - G.A[1]) < R && podeMudar('adj')) ||
+                             (Math.hypot(x - G.C[0], y - G.C[1]) < R && podeMudar('op')));
+    svg.style.cursor = perto ? 'grab' : '';
+  });
+
+  // ---------- layout celular/desktop, tela cheia e tema (cada aparelho escolhe o seu) ----------
+  const ls = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch (_) { return null; } };
+  let modo = ls('tri-layout') || (innerWidth >= 900 && innerWidth > innerHeight ? 'desk' : 'cel');
+  const aplicaModo = () => {
+    document.body.classList.toggle('desk', modo === 'desk');
+    document.body.classList.toggle('cel', modo === 'cel');
+    $('layout').textContent = modo === 'desk' ? '📱' : '🖥';
+    $('layout').title = modo === 'desk' ? 'Mudar para layout de celular' : 'Mudar para layout de computador';
+  };
+  $('layout').onclick = () => { modo = modo === 'desk' ? 'cel' : 'desk'; ls('tri-layout', modo); aplicaModo(); };
+  aplicaModo();
+
+  const fsOk = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+  if (!fsOk) $('full').style.display = 'none';
+  $('full').onclick = () => {
+    const el = document.documentElement;
+    if (document.fullscreenElement || document.webkitFullscreenElement)
+      (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
+  };
+
+  if (ls('tema') === 'claro') document.body.classList.add('claro');
+  const syncTema = () => $('tema').textContent = document.body.classList.contains('claro') ? '☾' : '☀';
+  $('tema').onclick = () => {
+    document.body.classList.toggle('claro'); syncTema();
+    ls('tema', document.body.classList.contains('claro') ? 'claro' : 'escuro');
+  };
+  syncTema();
+
+  new ResizeObserver(() => render()).observe($('figWrap'));
+  render();
+})();
+</script>
+</body>
+</html>
