@@ -154,6 +154,7 @@
         <button id="tNomes">Nomes</button>
         <button id="tMed">Medidas</button>
         <button id="tVert">Vértices</button>
+        <button id="tAngC">Ângulo α (topo)</button>
         <button id="tUn">metros</button>
       </div>
       <div class="row">
@@ -230,7 +231,7 @@ const CAMINHO = 'triangulo/estado';   // nó do banco usado por esta página
     lk: { ang: false, adj: false, op: false, hip: false },
     oc: { ang: false, adj: false, op: false, hip: false },   // valores escondidos
     inc: '', nomes: true, med: true, vert: false, un: true,
-    sin: false, cos: false, tan: false,
+    sin: false, cos: false, tan: false, angC: false,
     parede: false, inst: 1.5,
     q: { x: 10, y: 7 },          // quadro (metros) que todos enxergam
     livre: false
@@ -388,6 +389,19 @@ const CAMINHO = 'triangulo/estado';   // nó do banco usado por esta página
       o += txt(lx, ly, lt, { size: fs * 1.05 });
     }
 
+    // ângulo do topo α = 90° − θ
+    if (state.angC) {
+      const hC = Math.hypot(Ax - Cx, Ay - Cy);
+      const ux = (Ax - Cx) / hC, uy = (Ay - Cy) / hC;          // direção C → A
+      const rc = Math.min(40 * k, s * state.op * 0.4, hC * 0.35);
+      o += `<path d="M${Cx} ${Cy + rc} A${rc} ${rc} 0 0 1 ${Cx + rc * ux} ${Cy + rc * uy}" fill="none" stroke="var(--ink)" stroke-width="${1.6 * k}"/>`;
+      let bx = ux, by = uy + 1; const bl = Math.hypot(bx, by); bx /= bl; by /= bl;   // bissetriz
+      const rl = rc + 14 * k + (state.med ? 26 * k : 0);
+      const escondido = state.inc === 'ang' || state.oc.ang || !state.med;
+      const lt = escondido ? 'α' : (state.nomes ? 'α = ' : '') + num(90 - state.ang, 1) + '°';
+      o += txt(Cx + bx * rl, Cy + by * rl, lt, { size: fs * 1.05 });
+    }
+
     // rótulos dos lados
     const dois = (x, y, r, cor, anchor, rot = 0) => {
       let h = '';
@@ -482,6 +496,7 @@ const CAMINHO = 'triangulo/estado';   // nó do banco usado por esta página
     $('tNomes').classList.toggle('active', state.nomes);
     $('tMed').classList.toggle('active', state.med);
     $('tVert').classList.toggle('active', state.vert);
+    $('tAngC').classList.toggle('active', state.angC);
     $('tUn').classList.toggle('active', state.un);
     $('tSin').classList.toggle('active', state.sin);
     $('tCos').classList.toggle('active', state.cos);
@@ -572,7 +587,7 @@ const CAMINHO = 'triangulo/estado';   // nó do banco usado por esta página
     update({ oc: Object.assign({}, state.oc, { [k]: !state.oc[k] }) });
   });
   const tog = (id, key) => $(id).onclick = () => update({ [key]: !state[key] });
-  tog('tNomes', 'nomes'); tog('tMed', 'med'); tog('tVert', 'vert'); tog('tUn', 'un');
+  tog('tNomes', 'nomes'); tog('tMed', 'med'); tog('tVert', 'vert'); tog('tAngC', 'angC'); tog('tUn', 'un');
   tog('tSin', 'sin'); tog('tCos', 'cos'); tog('tTan', 'tan'); tog('tParede', 'parede'); tog('tLivre', 'livre');
   document.querySelectorAll('#incRow button').forEach(b => b.onclick = () => update({ inc: b.dataset.inc }));
   $('iInst').addEventListener('change', e => { const v = parse(e.target.value); if (v >= 0 && v < 1000) update({ inst: v }); else render(); });
