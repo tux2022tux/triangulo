@@ -25,6 +25,8 @@
   .dot{width:8px;height:8px;border-radius:50%;background:#bbb}
   .dot.on{background:#17a673;box-shadow:0 0 0 3px #17a67322}
   .hbtn{padding:4px 9px;font-size:14px;margin-left:4px}
+  .zb{width:28px;padding:4px 0;font-size:16px;line-height:1;opacity:.75}
+  .zb + .zb{margin-left:2px}
 
   /* ----- layout ----- */
   #app{flex:1;display:flex;flex-direction:column;min-height:0}
@@ -100,6 +102,7 @@
   <h1>Triângulo retângulo</h1>
   <div class="status">
     <span class="dot" id="dot"></span><span id="statusTxt">Conectando…</span>
+    <button class="hbtn zb" id="hzOut" title="Afastar">−</button><button class="hbtn zb" id="hzIn" title="Aproximar">+</button>
     <button class="hbtn" id="layout" title="Alternar layout celular/desktop">🖥</button>
     <button class="hbtn" id="full" title="Tela cheia">⛶</button>
     <button class="hbtn" id="tema" title="Alternar tema">☀</button>
@@ -226,6 +229,7 @@ const CAMINHO = 'triangulo/estado';   // nó do banco usado por esta página
   setPapel();
 
   const D = Math.PI / 180;
+  let zoomLocal = 1;
   const PADRAO = {
     adj: 10, op: 7, ang: Math.atan2(7, 10) / D,
     lk: { ang: false, adj: false, op: false, hip: false },
@@ -330,7 +334,8 @@ const CAMINHO = 'triangulo/estado';   // nó do banco usado por esta página
     const mr = wallW + (temNome ? (curto ? 60 : 130) : 70) * k;
     const mt = 34 * k, mb = ((temNome && state.med ? 58 : 40) + (parede ? 30 : 0)) * k;
     const Wa = Math.max(40, W - ml - mr), Ha = Math.max(40, H - mt - mb);
-    const qx = Math.max(state.q.x, 0.1), qy = Math.max(state.q.y, 0.1) + yI;
+    const zl = isTeacher ? 1 : zoomLocal;                 // aluno pode aproximar só na própria tela
+    const qx = Math.max(state.q.x * zl, 0.1), qy = Math.max(state.q.y * zl, 0.1) + yI;
     const s = Math.min(Wa / qx, Ha / qy);
     const bw = s * qx, bh = s * qy;
     const Bx = ml + (Wa + bw) / 2;
@@ -593,6 +598,12 @@ const CAMINHO = 'triangulo/estado';   // nó do banco usado por esta página
   $('iInst').addEventListener('change', e => { const v = parse(e.target.value); if (v >= 0 && v < 1000) update({ inst: v }); else render(); });
   $('zOut').onclick = () => update({ q: { x: state.q.x * 1.25, y: state.q.y * 1.25 } });
   $('zIn').onclick = () => update({ q: { x: state.q.x * 0.8, y: state.q.y * 0.8 } });
+  const zoom = f => {
+    if (isTeacher) update({ q: { x: state.q.x * f, y: state.q.y * f } });   // professor: todos acompanham
+    else { zoomLocal = Math.min(4, Math.max(0.25, zoomLocal * f)); render(); }
+  };
+  $('hzOut').onclick = () => zoom(1.25);
+  $('hzIn').onclick = () => zoom(0.8);
   $('zFit').onclick = () => update({ q: { x: state.adj, y: state.op } });
 
   // arrastar A (horizontal) e C (vertical) direto na figura
